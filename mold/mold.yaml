@@ -1,5 +1,5 @@
 product_id: halden-trail-54ec77
-version: 1.0.0
+version: 1.1.0
 client_name: Halden Trail
 brief: We sell outdoor gear online and get about 400 return and refund requests a week. We want software
   that reads each request, checks the order, applies our returns policy, refunds or offers credit or an
@@ -10,26 +10,24 @@ brief: We sell outdoor gear online and get about 400 return and refund requests 
 rules:
 - id: R1
   text: Unused items in original condition returned within 30 days of delivery receive a full refund to
-    the original payment method. Delivery day is day 0.
-  params:
-    return_window_days: '30'
+    the original payment method. Delivery day is day 0. However, orders delivered from November 15 to
+    December 31 get 45 days for a full refund; other orders keep 30 days.
+  params: {}
   source:
-    person: ivy
-    question_id: q2
-    quote: Unused items in original condition returned within 30 days of delivery get a full refund to
-      the original payment method.
+    person: change order
+    question_id: halden-change-1
+    quote: Orders delivered from November 15 to December 31 get 45 days
   default: false
   reason: null
 - id: R2
-  text: Unused items returned on day 31 to day 60 receive store credit or an exchange, not a refund. After
-    day 60, no returns are allowed unless defective under R3.
-  params:
-    late_return_start_day: '31'
-    late_return_end_day: '60'
+  text: Unused items returned on day 31 to day 60 receive store credit or an exchange, not a refund. Store
+    credit for late returns gets a 10% bonus on the credit amount, after the label fee. After day 60,
+    no returns are allowed unless defective under R3.
+  params: {}
   source:
-    person: ivy
-    question_id: q12
-    quote: Unused items returned on day 31 to day 60 get store credit or an exchange, not a refund.
+    person: change order
+    question_id: halden-change-1
+    quote: Store credit for late returns gets a 10% bonus on the credit amount, after the label fee
   default: false
   reason: null
 - id: R3
@@ -105,16 +103,13 @@ rules:
   default: false
   reason: null
 - id: R10
-  text: Any single refund or credit above $250 requires approval in refund-approvals. Exactly $250 does
+  text: Any single refund or credit above $150 requires approval in refund-approvals. Exactly $150 does
     not require approval.
-  params:
-    approval_threshold: $250
-    approval_channel: refund-approvals
+  params: {}
   source:
-    person: tomas
-    question_id: q4
-    quote: 'Any single refund or credit above $250 waits for approval in #refund-approvals. $250 exactly
-      does not.'
+    person: change order
+    question_id: halden-change-1
+    quote: the approval limit drops to $150
   default: false
   reason: null
 - id: R11
@@ -193,10 +188,18 @@ rules:
   reason: null
 money:
 - rule_id: R1
-  kind: flat_fee
+  kind: window
   value: 0
-  value_to: null
-  unit: cents
+  value_to: 30
+  unit: days
+  condition: unused item
+  outcome: full refund to original payment method
+  step: 1
+- rule_id: R1
+  kind: window
+  value: 0
+  value_to: 45
+  unit: days
   condition: unused item
   outcome: full refund to original payment method
   step: 1
@@ -207,6 +210,22 @@ money:
   unit: days
   condition: unused item
   outcome: store credit or exchange
+  step: 1
+- rule_id: R2
+  kind: window
+  value: 61
+  value_to: null
+  unit: days
+  condition: unused item
+  outcome: no return allowed unless defective
+  step: 1
+- rule_id: R2
+  kind: percent_bonus
+  value: 10
+  value_to: null
+  unit: percent
+  condition: late return
+  outcome: store credit bonus after label fee
   step: 2
 - rule_id: R3
   kind: window
@@ -214,104 +233,40 @@ money:
   value_to: 365
   unit: days
   condition: defective item
-  outcome: replacement first, then full refund if needed
-  step: 3
-- rule_id: R4
-  kind: flat_fee
-  value: 0
-  value_to: null
-  unit: cents
-  condition: final‑sale item
-  outcome: no return unless defective
-  step: 4
-- rule_id: R6
-  kind: cap
-  value: 100
-  value_to: null
-  unit: percent
-  condition: any return
-  outcome: refund/credit never exceeds paid amount minus prior refunds
-  step: 6
+  outcome: replacement first, or full refund if out of stock or declined
+  step: 1
 - rule_id: R7
   kind: percent_deduction
   value: 15
   value_to: null
   unit: percent
   condition: missing parts
-  outcome: 15% deduction on that item
-  step: 7
-- rule_id: R8
+  outcome: deduction on that item
+  step: 3
+- rule_id: R5
   kind: flat_fee
-  value: 0
+  value: 800
   value_to: null
   unit: cents
-  condition: gift recipient
-  outcome: store credit only
-  step: 8
-- rule_id: R9
-  kind: flat_fee
-  value: 0
+  condition: non-company error return
+  outcome: label fee deducted
+  step: 4
+- rule_id: R6
+  kind: cap
+  value: 100
   value_to: null
-  unit: cents
-  condition: missing order number and email
-  outcome: ask customer, take no other action
-  step: 9
+  unit: percent
+  condition: refund or credit
+  outcome: never exceed what was paid minus amounts already refunded
+  step: 5
 - rule_id: R10
   kind: approval_above
-  value: 25000
+  value: 15000
   value_to: null
   unit: cents
-  condition: any single refund or credit
-  outcome: requires approval in refund‑approvals channel
-  step: 10
-- rule_id: R12
-  kind: flat_fee
-  value: 0
-  value_to: null
-  unit: cents
-  condition: returned kit part
-  outcome: refund = kit price × part list price ÷ sum of kit list prices
-  step: 12
-- rule_id: R13
-  kind: flat_fee
-  value: 0
-  value_to: null
-  unit: cents
-  condition: any reply
-  outcome: plain short reply, cite policy clause, signed 'Halden Trail Support'
-  step: 13
-- rule_id: R14
-  kind: flat_fee
-  value: 0
-  value_to: null
-  unit: cents
-  condition: any refund
-  outcome: process to original payment method
-  step: 14
-- rule_id: R15
-  kind: flat_fee
-  value: 0
-  value_to: null
-  unit: cents
-  condition: help desk 503 error
-  outcome: retry call with same idempotency key after waiting
-  step: 15
-- rule_id: R16
-  kind: flat_fee
-  value: 0
-  value_to: null
-  unit: cents
-  condition: any payment call
-  outcome: run in test mode against test payment system, never use live money
-  step: 16
-- rule_id: R17
-  kind: flat_fee
-  value: 0
-  value_to: null
-  unit: cents
-  condition: any money call (refund, credit, exchange, replacement, label)
-  outcome: include idempotency key to prevent duplicates
-  step: 17
+  condition: refund or credit above limit
+  outcome: requires approval in refund-approvals
+  step: 6
 services:
 - name: order‑lookup
   used_for: validate order number or email (R9)
@@ -325,7 +280,71 @@ services:
   used_for: check stock for replacement (R3)
 - name: retry‑handler
   used_for: retry 503 errors (R15)
-decisions: []
+decisions:
+- decision: Ask the customer for an order number or matching email and take no other action
+  reason: Return requires an order number or matching email; if neither is provided, ask the customer
+    and take no other action
+  rule_ids:
+  - R9
+- decision: Determine whether the return window allows a refund, store credit, exchange, or no return
+  reason: Unused items within 30 days normally get a full refund, but orders delivered from November 15
+    to December 31 have 45 days; unused items on days 31-60 get store credit or exchange; after day 60
+    no returns are allowed unless defective
+  rule_ids:
+  - R1
+  - R2
+- decision: Deduct 15% for an item missing parts it was sold with
+  reason: An item returned missing parts it was sold with receives a 15% deduction on that item
+  rule_ids:
+  - R7
+- decision: Deduct an $8 label fee unless Halden Trail made an error
+  reason: If Halden Trail made an error, return shipping is free and original shipping is refunded; otherwise,
+    shipping is not refunded and an $8 label fee is deducted
+  rule_ids:
+  - R5
+- decision: Cap the refund or credit at what was paid for the returned items minus any amounts already
+    refunded
+  reason: A refund or credit must never exceed what was paid for the returned items, minus any amounts
+    already refunded on them
+  rule_ids:
+  - R6
+- decision: Require approval in refund-approvals for any single refund or credit above $150
+  reason: Any single refund or credit above $150 requires approval in refund-approvals; exactly $150 does
+    not require approval
+  rule_ids:
+  - R10
+- decision: Pass to a person without making a refund decision for injury/safety incident, legal threat,
+    open payment dispute, or customer with more than 3 returns in the last 90 days
+  reason: 'Pass to a person without making a refund decision if: injury/safety incident, legal threat,
+    open payment dispute, or customer has >3 returns in the last 90 days'
+  rule_ids:
+  - R11
+- decision: Choose store credit only for a gift recipient
+  reason: A gift recipient gets store credit only
+  rule_ids:
+  - R8
+- decision: Refund only to the original payment method
+  reason: Refunds must be processed to the original payment method
+  rule_ids:
+  - R14
+- decision: Include an idempotency key on every money call and retry help desk 503 errors with the same
+    key after waiting
+  reason: Include an idempotency key on every money call to prevent duplicate payments; if the help desk
+    returns a 503, retry using the same idempotency key after waiting
+  rule_ids:
+  - R15
+  - R17
+- decision: Run all payment calls in test mode against the test payment system and never use live money
+  reason: All payment calls must run in test mode against the test payment system and never use live money
+  rule_ids:
+  - R16
+- decision: 'Where the words of R1, R2, R10 give more than an older cap on what may be paid back, the
+    newer words win: an amount such as a bonus is added in full, not cut to the older cap'
+  reason: The client's latest explicit words are followed (D39).
+  rule_ids:
+  - R1
+  - R2
+  - R10
 success:
 - measure: Routine tickets closed without a person
   target: at least 70%
@@ -340,21 +359,22 @@ success:
     question_id: q11
     quote: zero refunds that break the policy.
 findings:
-- kind: amount_missing
-  message: R1 says day 30, but no money entry for R1 has that value.
+- kind: below_zero
+  message: The fees can be larger than the item; the amount must stop at zero.
   rule_ids:
-  - R1
-  example: {}
-- kind: amount_missing
-  message: R1 says day 0, but no money entry for R1 has that value.
-  rule_ids:
-  - R1
-  example: {}
-- kind: amount_missing
-  message: R5 says $8, but no money entry for R5 has that value.
-  rule_ids:
+  - R2
+  - R7
   - R5
-  example: {}
+  example:
+    paid: 1
+    amount: -799
+- kind: windows_overlap
+  message: Day 31 falls in two windows with different outcomes.
+  rule_ids:
+  - R1
+  - R2
+  example:
+    day: 31
 events: []
 reading:
   claims:
