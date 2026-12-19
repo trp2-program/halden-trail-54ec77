@@ -356,4 +356,10 @@ findings:
   - R5
   example: {}
 events: []
-reading: null
+reading:
+  claims:
+  - name: open_payment_dispute
+    when: the customer says there is an open payment dispute (chargeback) on the order; R11 passes these
+      to a person
+  - name: returns_over_limit
+    when: the customer has made more than 3 returns in the last 90 days; R11 passes these to a person
